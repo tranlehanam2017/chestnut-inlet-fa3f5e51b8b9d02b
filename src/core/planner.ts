@@ -163,6 +163,7 @@ export function findBottleneck(records: readonly LifeRecord[], _today: string): 
 }
 
 function countDirectDependents(id: string, records: readonly LifeRecord[], cycleNodes: Set<string> = new Set<string>()): number {
+  if (cycleNodes.has(id)) return 0;
   return records.filter((record) =>
     record.status !== "done" &&
     record.id !== id &&
