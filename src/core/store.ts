@@ -71,10 +71,14 @@ export function isPersistedRecord(value: unknown): value is LifeRecord {
 
   if (raw.dependsOn !== undefined) {
     if (!Array.isArray(raw.dependsOn)) return false;
+    const seen = new Set<string>();
     for (const dependency of raw.dependsOn) {
       if (typeof dependency !== "string" || dependency.length < 1 || dependency.length > 120) {
         return false;
       }
+      if (dependency === raw.id) return false;
+      if (seen.has(dependency)) return false;
+      seen.add(dependency);
     }
   }
 
