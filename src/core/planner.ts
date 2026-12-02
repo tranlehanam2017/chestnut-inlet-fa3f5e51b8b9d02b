@@ -128,6 +128,7 @@ export function findBottleneck(records: readonly LifeRecord[], _today: string): 
 
   const itemMap = new Map(active.map((record) => [record.id, record]));
   const cycleNodes = findCycleNodes(active, itemMap);
+  const activeIds = new Set(active.map((record) => record.id));
   const dependents = new Map(active.map((record) => [record.id, [] as string[]]));
   for (const record of active) {
     if (cycleNodes.has(record.id)) continue;
@@ -135,7 +136,13 @@ export function findBottleneck(records: readonly LifeRecord[], _today: string): 
     for (const dependency of dependencies) {
       if (dependency === record.id) continue;
       if (cycleNodes.has(dependency)) continue;
-      if (dependents.has(dependency)) dependents.get(dependency)!.push(record.id);
+      if (!dependents.has(dependency)) continue;
+      // Only actionable dependents count: every other dependency must already be satisfied.
+      const hasOtherActiveDependency = dependencies.some(
+        (other) => other !== dependency && activeIds.has(other),
+      );
+      if (hasOtherActiveDependency) continue;
+      dependents.get(dependency)!.push(record.id);
     }
   }
 
