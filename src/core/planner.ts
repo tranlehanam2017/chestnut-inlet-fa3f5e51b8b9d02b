@@ -122,6 +122,14 @@ export function findBlockingRoot(item: LifeRecord, itemMap: Map<string, LifeReco
   return null;
 }
 
+function hasOtherActiveDependency(
+  dependencies: readonly string[],
+  dependency: string,
+  activeIds: ReadonlySet<string>,
+): boolean {
+  return dependencies.some((other) => other !== dependency && activeIds.has(other));
+}
+
 export function findBottleneck(records: readonly LifeRecord[], _today: string): LifeRecord | null {
   const active = records.filter((record) => record.status !== "done");
   if (active.length === 0) return null;
@@ -137,11 +145,7 @@ export function findBottleneck(records: readonly LifeRecord[], _today: string): 
       if (dependency === record.id) continue;
       if (cycleNodes.has(dependency)) continue;
       if (!dependents.has(dependency)) continue;
-      // Only actionable dependents count: every other dependency must already be satisfied.
-      const hasOtherActiveDependency = dependencies.some(
-        (other) => other !== dependency && activeIds.has(other),
-      );
-      if (hasOtherActiveDependency) continue;
+      if (hasOtherActiveDependency(dependencies, dependency, activeIds)) continue;
       dependents.get(dependency)!.push(record.id);
     }
   }
@@ -178,7 +182,7 @@ function countDirectDependents(id: string, records: readonly LifeRecord[], cycle
     !cycleNodes.has(record.id) &&
     Array.isArray(record.dependsOn) &&
     record.dependsOn.includes(id) &&
-    record.dependsOn.every((dependency) => dependency === id || !activeIds.has(dependency)),
+    !hasOtherActiveDependency(record.dependsOn, id, activeIds),
   ).length;
 }
 
