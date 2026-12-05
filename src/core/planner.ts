@@ -93,33 +93,31 @@ function isBlocked(item: LifeRecord, itemMap: Map<string, LifeRecord>, cycleNode
 }
 
 export function findBlockingRoot(item: LifeRecord, itemMap: Map<string, LifeRecord>): LifeRecord | null {
-  const visited = new Set<string>();
-  let current: LifeRecord | undefined = item;
+  const visited = new Set<string>([item.id]);
 
-  while (current) {
-    if (visited.has(current.id)) return null;
-    visited.add(current.id);
-
+  const search = (current: LifeRecord): LifeRecord | null => {
     const dependencies = Array.isArray(current.dependsOn) ? current.dependsOn : [];
-    const blockerId = dependencies.find((dependency) => {
-      const dependencyItem = itemMap.get(dependency);
-      return Boolean(dependencyItem && dependencyItem.status !== "done");
-    });
-    if (!blockerId) return null;
+    for (const dependency of dependencies) {
+      const blocker = itemMap.get(dependency);
+      if (!blocker || blocker.status === "done" || visited.has(blocker.id)) continue;
 
-    const blocker = itemMap.get(blockerId);
-    if (!blocker) return null;
+      const blockerDependencies = Array.isArray(blocker.dependsOn) ? blocker.dependsOn : [];
+      const blockerHasUndoneDependency = blockerDependencies.some((blockerDependency) => {
+        const dependencyItem = itemMap.get(blockerDependency);
+        return Boolean(dependencyItem && dependencyItem.status !== "done");
+      });
 
-    const blockerDependencies = Array.isArray(blocker.dependsOn) ? blocker.dependsOn : [];
-    const blockerHasUndoneDependency = blockerDependencies.some((dependency) => {
-      const dependencyItem = itemMap.get(dependency);
-      return Boolean(dependencyItem && dependencyItem.status !== "done");
-    });
-    if (!blockerHasUndoneDependency) return blocker;
-    current = blocker;
-  }
+      if (!blockerHasUndoneDependency) return blocker;
 
-  return null;
+      visited.add(blocker.id);
+      const nested = search(blocker);
+      if (nested) return nested;
+    }
+
+    return null;
+  };
+
+  return search(item);
 }
 
 function hasOtherActiveDependency(
