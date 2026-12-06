@@ -93,31 +93,48 @@ function isBlocked(item: LifeRecord, itemMap: Map<string, LifeRecord>, cycleNode
 }
 
 export function findBlockingRoot(item: LifeRecord, itemMap: Map<string, LifeRecord>): LifeRecord | null {
-  const visited = new Set<string>([item.id]);
+  const hasUndoneDependency = (record: LifeRecord): boolean => {
+    const dependencies = Array.isArray(record.dependsOn) ? record.dependsOn : [];
+    return dependencies.some((dependency) => {
+      const dependencyItem = itemMap.get(dependency);
+      return Boolean(dependencyItem && dependencyItem.status !== "done");
+    });
+  };
 
-  const search = (current: LifeRecord): LifeRecord | null => {
+  const search = (current: LifeRecord, visited: Set<string>): LifeRecord | null => {
     const dependencies = Array.isArray(current.dependsOn) ? current.dependsOn : [];
     for (const dependency of dependencies) {
       const blocker = itemMap.get(dependency);
       if (!blocker || blocker.status === "done" || visited.has(blocker.id)) continue;
 
-      const blockerDependencies = Array.isArray(blocker.dependsOn) ? blocker.dependsOn : [];
-      const blockerHasUndoneDependency = blockerDependencies.some((blockerDependency) => {
-        const dependencyItem = itemMap.get(blockerDependency);
-        return Boolean(dependencyItem && dependencyItem.status !== "done");
-      });
+      if (!hasUndoneDependency(blocker)) return blocker;
 
-      if (!blockerHasUndoneDependency) return blocker;
-
-      visited.add(blocker.id);
-      const nested = search(blocker);
+      const nextVisited = new Set(visited);
+      nextVisited.add(blocker.id);
+      const nested = search(blocker, nextVisited);
       if (nested) return nested;
     }
 
     return null;
   };
 
-  return search(item);
+  const visited = new Set<string>([item.id]);
+  const tried = new Set<string>([item.id]);
+  const dependencies = Array.isArray(item.dependsOn) ? item.dependsOn : [];
+  for (const dependency of dependencies) {
+    const blocker = itemMap.get(dependency);
+    if (!blocker || blocker.status === "done" || tried.has(blocker.id)) continue;
+    tried.add(blocker.id);
+
+    if (!hasUndoneDependency(blocker)) return blocker;
+
+    const nextVisited = new Set(visited);
+    nextVisited.add(blocker.id);
+    const nested = search(blocker, nextVisited);
+    if (nested) return nested;
+  }
+
+  return null;
 }
 
 function hasOtherActiveDependency(

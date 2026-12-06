@@ -57,6 +57,14 @@ describe("planning engine", () => {
     const itemMap = new Map([a, b].map((record) => [record.id, record]));
     expect(findBlockingRoot(a, itemMap)).toBeNull();
   });
+  it("searches every dependency path for a blocking root", () => {
+    const root = item({ id: "root" });
+    const cyclicA = item({ id: "cyclicA", dependsOn: ["cyclicB"] });
+    const cyclicB = item({ id: "cyclicB", dependsOn: ["cyclicA"] });
+    const blocked = item({ id: "blocked", dependsOn: ["cyclicA", "root"] });
+    const itemMap = new Map([root, cyclicA, cyclicB, blocked].map((record) => [record.id, record]));
+    expect(findBlockingRoot(blocked, itemMap)?.id).toBe("root");
+  });
   it("boosts priority of tasks with high blocking power", () => {
     const root = item({ id: "root", impact: 1 });
     const child1 = item({ id: "c1", dependsOn: ["root"] });
