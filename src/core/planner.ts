@@ -50,6 +50,11 @@ function addDays(day: string, offset: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+function uniqueDependencies(record: LifeRecord | undefined): string[] {
+  if (!record || !Array.isArray(record.dependsOn)) return [];
+  return [...new Set(record.dependsOn.filter((dependency): dependency is string => typeof dependency === "string"))];
+}
+
 function findCycleNodes(records: readonly LifeRecord[], itemMap: Map<string, LifeRecord>): Set<string> {
   const state = new Map<string, number>();
   const cycleNodes = new Set<string>();
@@ -59,7 +64,7 @@ function findCycleNodes(records: readonly LifeRecord[], itemMap: Map<string, Lif
     state.set(id, 1);
     stack.push(id);
     const record = itemMap.get(id);
-    const dependencies = Array.isArray(record?.dependsOn) ? record.dependsOn : [];
+    const dependencies = uniqueDependencies(record);
     for (const dependency of dependencies) {
       if (!itemMap.has(dependency)) continue;
       if (!state.has(dependency)) {
@@ -85,7 +90,7 @@ function findCycleNodes(records: readonly LifeRecord[], itemMap: Map<string, Lif
 
 function isBlocked(item: LifeRecord, itemMap: Map<string, LifeRecord>, cycleNodes: Set<string>): boolean {
   if (cycleNodes.has(item.id)) return true;
-  const dependencies = Array.isArray(item.dependsOn) ? item.dependsOn : [];
+  const dependencies = uniqueDependencies(item);
   return dependencies.some((dependency) => {
     const dependencyItem = itemMap.get(dependency);
     return Boolean(dependencyItem && dependencyItem.status !== "done");
@@ -94,7 +99,7 @@ function isBlocked(item: LifeRecord, itemMap: Map<string, LifeRecord>, cycleNode
 
 export function findBlockingRoot(item: LifeRecord, itemMap: Map<string, LifeRecord>): LifeRecord | null {
   const hasUndoneDependency = (record: LifeRecord): boolean => {
-    const dependencies = Array.isArray(record.dependsOn) ? record.dependsOn : [];
+    const dependencies = uniqueDependencies(record);
     return dependencies.some((dependency) => {
       const dependencyItem = itemMap.get(dependency);
       return Boolean(dependencyItem && dependencyItem.status !== "done");
@@ -102,7 +107,7 @@ export function findBlockingRoot(item: LifeRecord, itemMap: Map<string, LifeReco
   };
 
   const search = (current: LifeRecord, visited: Set<string>): LifeRecord | null => {
-    const dependencies = Array.isArray(current.dependsOn) ? current.dependsOn : [];
+    const dependencies = uniqueDependencies(current);
     for (const dependency of dependencies) {
       const blocker = itemMap.get(dependency);
       if (!blocker || blocker.status === "done" || visited.has(blocker.id)) continue;
@@ -120,7 +125,7 @@ export function findBlockingRoot(item: LifeRecord, itemMap: Map<string, LifeReco
 
   const visited = new Set<string>([item.id]);
   const tried = new Set<string>([item.id]);
-  const dependencies = Array.isArray(item.dependsOn) ? item.dependsOn : [];
+  const dependencies = uniqueDependencies(item);
   for (const dependency of dependencies) {
     const blocker = itemMap.get(dependency);
     if (!blocker || blocker.status === "done" || tried.has(blocker.id)) continue;
@@ -155,7 +160,7 @@ export function findBottleneck(records: readonly LifeRecord[], _today: string): 
   const dependents = new Map(active.map((record) => [record.id, [] as string[]]));
   for (const record of active) {
     if (cycleNodes.has(record.id)) continue;
-    const dependencies = Array.isArray(record.dependsOn) ? record.dependsOn : [];
+    const dependencies = uniqueDependencies(record);
     for (const dependency of dependencies) {
       if (dependency === record.id) continue;
       if (cycleNodes.has(dependency)) continue;
@@ -191,14 +196,11 @@ export function findBottleneck(records: readonly LifeRecord[], _today: string): 
 function countDirectDependents(id: string, records: readonly LifeRecord[], cycleNodes: Set<string> = new Set<string>()): number {
   if (cycleNodes.has(id)) return 0;
   const activeIds = new Set(records.filter((record) => record.status !== "done").map((record) => record.id));
-  return records.filter((record) =>
-    record.status !== "done" &&
-    record.id !== id &&
-    !cycleNodes.has(record.id) &&
-    Array.isArray(record.dependsOn) &&
-    record.dependsOn.includes(id) &&
-    !hasOtherActiveDependency(record.dependsOn, id, activeIds),
-  ).length;
+  return records.filter((record) => {
+    if (record.status === "done" || record.id === id || cycleNodes.has(record.id)) return false;
+    const dependencies = uniqueDependencies(record);
+    return dependencies.includes(id) && !hasOtherActiveDependency(dependencies, id, activeIds);
+  }).length;
 }
 
 function slackFor(item: LifeRecord, daysUntilDue: number): number {
