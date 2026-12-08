@@ -88,31 +88,25 @@ function findCycleNodes(records: readonly LifeRecord[], itemMap: Map<string, Lif
   return cycleNodes;
 }
 
-function isBlocked(item: LifeRecord, itemMap: Map<string, LifeRecord>, cycleNodes: Set<string>): boolean {
-  if (cycleNodes.has(item.id)) return true;
-  const dependencies = uniqueDependencies(item);
-  return dependencies.some((dependency) => {
+function hasUndoneDependency(record: LifeRecord, itemMap: Map<string, LifeRecord>): boolean {
+  return uniqueDependencies(record).some((dependency) => {
     const dependencyItem = itemMap.get(dependency);
     return Boolean(dependencyItem && dependencyItem.status !== "done");
   });
 }
 
-export function findBlockingRoot(item: LifeRecord, itemMap: Map<string, LifeRecord>): LifeRecord | null {
-  const hasUndoneDependency = (record: LifeRecord): boolean => {
-    const dependencies = uniqueDependencies(record);
-    return dependencies.some((dependency) => {
-      const dependencyItem = itemMap.get(dependency);
-      return Boolean(dependencyItem && dependencyItem.status !== "done");
-    });
-  };
+function isBlocked(item: LifeRecord, itemMap: Map<string, LifeRecord>, cycleNodes: Set<string>): boolean {
+  if (cycleNodes.has(item.id)) return true;
+  return hasUndoneDependency(item, itemMap);
+}
 
+export function findBlockingRoot(item: LifeRecord, itemMap: Map<string, LifeRecord>): LifeRecord | null {
   const search = (current: LifeRecord, visited: Set<string>): LifeRecord | null => {
-    const dependencies = uniqueDependencies(current);
-    for (const dependency of dependencies) {
+    for (const dependency of uniqueDependencies(current)) {
       const blocker = itemMap.get(dependency);
       if (!blocker || blocker.status === "done" || visited.has(blocker.id)) continue;
 
-      if (!hasUndoneDependency(blocker)) return blocker;
+      if (!hasUndoneDependency(blocker, itemMap)) return blocker;
 
       const nextVisited = new Set(visited);
       nextVisited.add(blocker.id);
@@ -123,23 +117,7 @@ export function findBlockingRoot(item: LifeRecord, itemMap: Map<string, LifeReco
     return null;
   };
 
-  const visited = new Set<string>([item.id]);
-  const tried = new Set<string>([item.id]);
-  const dependencies = uniqueDependencies(item);
-  for (const dependency of dependencies) {
-    const blocker = itemMap.get(dependency);
-    if (!blocker || blocker.status === "done" || tried.has(blocker.id)) continue;
-    tried.add(blocker.id);
-
-    if (!hasUndoneDependency(blocker)) return blocker;
-
-    const nextVisited = new Set(visited);
-    nextVisited.add(blocker.id);
-    const nested = search(blocker, nextVisited);
-    if (nested) return nested;
-  }
-
-  return null;
+  return search(item, new Set<string>([item.id]));
 }
 
 function hasOtherActiveDependency(
