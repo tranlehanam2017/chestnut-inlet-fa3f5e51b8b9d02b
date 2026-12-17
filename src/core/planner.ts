@@ -73,7 +73,7 @@ function findCycleNodes(records: readonly LifeRecord[], itemMap: Map<string, Lif
         const start = stack.indexOf(dependency);
         if (start >= 0) {
           for (let index = start; index < stack.length; index++) {
-            cycleNodes.add(stack[index]);
+            cycleNodes.add(stack[index]!);
           }
         }
       }
@@ -218,7 +218,7 @@ export function suggestDailyLoad(
     if (item.effort <= capacity) {
       let chosen = -1;
       for (let index = lastDayIndex; index >= 0; index--) {
-        if (days[index].used + item.effort <= capacity) {
+        if (days[index]!.used + item.effort <= capacity) {
           chosen = index;
           break;
         }
@@ -227,21 +227,21 @@ export function suggestDailyLoad(
         let bestIndex = 0;
         let bestUsed = Number.POSITIVE_INFINITY;
         for (let index = 0; index <= lastDayIndex; index++) {
-          if (days[index].used < bestUsed) {
-            bestUsed = days[index].used;
+          if (days[index]!.used < bestUsed) {
+            bestUsed = days[index]!.used;
             bestIndex = index;
           }
         }
         chosen = bestIndex;
       }
-      days[chosen].entries.push({ item, minutes: item.effort });
-      days[chosen].used += item.effort;
-      completionDates.set(item.id, days[chosen].date);
+      days[chosen]!.entries.push({ item, minutes: item.effort });
+      days[chosen]!.used += item.effort;
+      completionDates.set(item.id, days[chosen]!.date);
     } else {
       let remaining = item.effort;
       let index = 0;
       while (remaining > 0 && index <= lastDayIndex) {
-        const day = days[index];
+        const day = days[index]!;
         const available = capacity - day.used;
         if (available > 0) {
           const allocation = Math.min(remaining, available);
@@ -253,7 +253,7 @@ export function suggestDailyLoad(
         index++;
       }
       if (remaining > 0) {
-        const day = days[lastDayIndex];
+        const day = days[lastDayIndex]!;
         day.entries.push({ item, minutes: remaining });
         day.used += remaining;
         completionDates.set(item.id, day.date);

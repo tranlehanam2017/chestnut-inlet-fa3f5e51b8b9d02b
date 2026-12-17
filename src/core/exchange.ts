@@ -122,7 +122,7 @@ function parseCsvRows(source: string): string[][] {
   let atCellStart = true;
 
   for (let i = 0; i < text.length; i++) {
-    const char = text[i];
+    const char = text[i]!;
     if (inQuotes) {
       if (char === '"') {
         if (text[i + 1] === '"') {
@@ -181,7 +181,7 @@ export function importCsv(source: string, theme: ThemeConfig): LifeRecord[] {
   const rows = parseCsvRows(source);
   if (rows.length === 0) throw new Error("CSV file is empty.");
 
-  const header = rows[0];
+  const header = rows[0]!;
   if (
     header.length !== CSV_HEADER.length ||
     !header.every((cell, index) => cell === CSV_HEADER[index])
