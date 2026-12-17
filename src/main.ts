@@ -1,35 +1,384 @@
-:root { font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: #18302b; background: #edf3ef; font-synthesis: none; }
-* { box-sizing: border-box; } body { margin: 0; min-width: 320px; } button, input, select, textarea { font: inherit; }
-button, .file { border: 0; border-radius: .7rem; padding: .72rem 1rem; background: #176b55; color: white; cursor: pointer; font-weight: 700; }
-button:hover, .file:hover { filter: brightness(.94); } .ghost { color: #176b55; background: #e4f0eb; } .danger { color: #9a3434; }
-#app { max-width: 1180px; margin: 0 auto; padding: 2rem; } .hero { display: flex; justify-content: space-between; gap: 2rem; align-items: end; padding: 2.5rem; border-radius: 1.4rem; background: linear-gradient(135deg,#173c34,#28745e); color: white; box-shadow: 0 18px 50px #173c3426; }
-.hero h1 { font-size: clamp(2.2rem,6vw,4.6rem); margin: .15rem 0; letter-spacing: -.055em; } .hero p { max-width: 650px; opacity: .84; margin-bottom: 0; }
-.eyebrow { text-transform: uppercase; letter-spacing: .14em; font-size: .72rem; font-weight: 800; opacity: .72; } .revision { min-width: 100px; padding: 1rem; text-align: center; border: 1px solid #ffffff38; border-radius: 1rem; background: #ffffff12; }
-.revision span,.revision small { display: block; opacity: .72; } .revision strong { display: block; font-size: 2rem; }
-.summary { display: grid; grid-template-columns: repeat(4,1fr); gap: 1rem; margin: 1.2rem 0; } .summary article,.panel { background: #fff; border: 1px solid #dce7e1; border-radius: 1rem; box-shadow: 0 8px 24px #173c340c; }
-.summary article { padding: 1rem 1.2rem; } .summary span { display: block; color: #668078; font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; } .summary strong { font-size: 1.8rem; }
-.layout { display: grid; grid-template-columns: minmax(280px,.8fr) minmax(390px,1.4fr); gap: 1.2rem; } .panel { padding: 1.25rem; } .panel-title { display: flex; justify-content: space-between; gap: 1rem; align-items: center; margin-bottom: 1rem; } h2,h3 { margin: 0; }
-.filter-group { display: flex; align-items: center; }
-label { display: grid; gap: .35rem; color: #526b64; font-size: .82rem; font-weight: 700; } input,select,textarea { width: 100%; border: 1px solid #cbdad3; border-radius: .65rem; padding: .68rem; background: #fbfdfc; color: #18302b; }
-.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin: .75rem 0; } .errors { color: #a33232; min-height: 1.2rem; } .exchange { display: flex; gap: .6rem; margin-top: .8rem; } .file input { display: none; }
-.form-actions { display: flex; gap: 0.5rem; margin-top: 1rem; }
-.record { display: flex; justify-content: space-between; gap: 1rem; padding: 1rem 0; border-top: 1px solid #e5ece8; transition: background 0.15s; outline: none; }
-.record:first-child { border-top: 0; }
-.record h3 { margin-top: .4rem; }
-.record p { margin: .3rem 0 0; color: #698078; font-size: .86rem; }
-.record.overdue { border-left: 4px solid #a33232; padding-left: 0.75rem; background: #fff8f8; }
-.record.critical { border-left: 4px solid #d40000; background: #fff0f0; }
-.record.pinned { border-left: 4px solid #c08a00; background: #fffbea; }
-.record.selected { background: #f0f7f4; border-left: 4px solid #176b55; padding-left: 0.75rem; }
-.record.blocked { opacity: 0.8; }
-.record:focus { background: #f8faf9; box-shadow: inset 0 0 0 2px #cbdad3; }
-.badge { display: inline-flex; padding: .22rem .5rem; border-radius: 99px; background: #e4f0eb; color: #176b55; font-size: .7rem; font-weight: 800; } .record-actions { display: grid; grid-template-columns: auto 180px; gap: .5rem; align-items: center; text-align: right; }
-.record-actions strong { font-size: 1.4rem; }
-.week-panel { margin-top: 1.2rem; } .week { display: grid; grid-template-columns: repeat(7,1fr); gap: .65rem; } .day { padding: .8rem; border-radius: .7rem; background: #edf6f2; } .day span,.day small { display: block; } .day strong { display: block; margin: .35rem 0; } .day.over { background: #fff0e3; color: #863f19; } .empty { color: #70877f; padding: 2rem; text-align: center; }
-.text-danger { color: #a33232; }
-.category-panel { margin-top: 1.2rem; }
-.category-row { display: grid; grid-template-columns: minmax(120px, 1fr) 1fr auto; gap: .75rem; align-items: center; padding: .55rem 0; border-top: 1px solid #e5ece8; }
-.category-row:first-of-type { border-top: 0; }
-.category-bar { height: .6rem; border-radius: 99px; background: #e5ece8; overflow: hidden; }
-.category-bar span { display: block; height: 100%; border-radius: inherit; background: #176b55; }
-@media (max-width: 820px) { #app { padding: 1rem; } .layout { grid-template-columns: 1fr; } .summary { grid-template-columns: 1fr 1fr; } .week { grid-template-columns: repeat(2,1fr); } .hero { align-items: start; } .filter-group { flex-direction: column; align-items: stretch; gap: 0.5rem; } #search { margin-right: 0 !important; } }
+import "./style.css";
+
+import { theme } from "./theme";
+import type { LifeRecord } from "./types";
+import { RecordStore } from "./core/store";
+import {
+  buildPlan,
+  findBottleneck,
+  localDay,
+  suggestDailyLoad,
+  summarize,
+  validateRecord,
+} from "./core/planner";
+import { download, exportCsv, exportJson, importCsv, importJson } from "./core/exchange";
+import { revisionLedger } from "./generated/revision-ledger";
+
+let selectedId: string | null = null;
+let editingId: string | null = null;
+let filter: "all" | "active" | "blocked" = "all";
+let query = "";
+let message = "";
+
+function seedRecords(): LifeRecord[] {
+  const today = new Date();
+  return theme.seeds.map((seed, index) => {
+    const due = new Date(today);
+    due.setDate(due.getDate() + index + 2);
+    return {
+      id: `seed-${index + 1}`,
+      title: seed[0],
+      category: seed[1],
+      dueDate: localDay(due),
+      effort: seed[2],
+      impact: seed[3],
+      status: "planned",
+      notes: "",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+  });
+}
+
+const store = new RecordStore("departure-canvas", seedRecords());
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function onSubmit(event: Event): void {
+  event.preventDefault();
+  const form = event.target as HTMLFormElement;
+  const data = new FormData(form);
+  const now = new Date().toISOString();
+  const existing = editingId ? store.all().find((record) => record.id === editingId) : undefined;
+  const id = editingId ?? crypto.randomUUID();
+  const dependsOnRaw = String(data.get("dependsOn") ?? "");
+
+  const record: LifeRecord = {
+    id,
+    title: String(data.get("title") ?? "").trim(),
+    category: String(data.get("category") ?? theme.categories[0]),
+    dueDate: String(data.get("dueDate") ?? localDay()),
+    effort: Number(data.get("effort")),
+    impact: Number(data.get("impact")),
+    status: String(data.get("status") ?? "planned") as LifeRecord["status"],
+    notes: String(data.get("notes") ?? ""),
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+    pinned: data.get("pinned") === "on",
+    dependsOn: dependsOnRaw
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean),
+  };
+
+  const errors = validateRecord(record, theme);
+  if (errors.length > 0) {
+    message = errors.join(" ");
+    render();
+    return;
+  }
+
+  store.upsert(record);
+  editingId = null;
+  form.reset();
+  message = `Saved ${record.title}.`;
+  render();
+}
+
+async function handleImport(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+
+  try {
+    const text = await file.text();
+    const imported = file.name.toLowerCase().endsWith(".csv")
+      ? importCsv(text, theme)
+      : importJson(text, theme);
+    store.replace(imported);
+    message = `Imported ${imported.length} task(s).`;
+  } catch (error) {
+    message = error instanceof Error ? error.message : "Import failed.";
+  }
+
+  input.value = "";
+  render();
+}
+
+function handleFilter(event: Event): void {
+  filter = (event.target as HTMLSelectElement).value as "all" | "active" | "blocked";
+  render();
+}
+
+function handleSearch(event: Event): void {
+  query = (event.target as HTMLInputElement).value.trim().toLowerCase();
+  render();
+}
+
+function handleStatusChange(event: Event): void {
+  const select = event.target as HTMLSelectElement;
+  const id = select.dataset.status;
+  if (!id) return;
+
+  const record = store.all().find((item) => item.id === id);
+  if (!record) return;
+
+  store.upsert({
+    ...record,
+    status: select.value as LifeRecord["status"],
+    updatedAt: new Date().toISOString(),
+  });
+  render();
+}
+
+function handlePin(id: string): void {
+  const record = store.all().find((item) => item.id === id);
+  if (!record) return;
+
+  store.upsert({
+    ...record,
+    pinned: !record.pinned,
+    updatedAt: new Date().toISOString(),
+  });
+  render();
+}
+
+function handleEdit(id: string): void {
+  editingId = id;
+  render();
+}
+
+function handleDelete(id: string): void {
+  store.remove(id);
+  if (selectedId === id) selectedId = null;
+  if (editingId === id) editingId = null;
+  render();
+}
+
+function handleSelect(id: string): void {
+  selectedId = selectedId === id ? null : id;
+  render();
+}
+
+function bind(): void {
+  document.querySelector<HTMLFormElement>("#task-form")?.addEventListener("submit", onSubmit);
+  document.querySelector<HTMLInputElement>("#search")?.addEventListener("input", handleSearch);
+  document.querySelector<HTMLSelectElement>("#filter")?.addEventListener("change", handleFilter);
+  document.querySelector<HTMLInputElement>("#import-file")?.addEventListener("change", handleImport);
+
+  document.querySelector<HTMLButtonElement>("#cancel-edit")?.addEventListener("click", () => {
+    editingId = null;
+    render();
+  });
+
+  document.querySelector<HTMLButtonElement>("#export-json")?.addEventListener("click", () => {
+    download("departure-canvas.json", exportJson(store.all()), "application/json");
+  });
+  document.querySelector<HTMLButtonElement>("#export-csv")?.addEventListener("click", () => {
+    download("departure-canvas.csv", exportCsv(store.all()), "text/csv");
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("[data-edit]").forEach((button) => {
+    button.addEventListener("click", () => handleEdit(button.dataset.edit ?? ""));
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-delete]").forEach((button) => {
+    button.addEventListener("click", () => handleDelete(button.dataset.delete ?? ""));
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-pin]").forEach((button) => {
+    button.addEventListener("click", () => handlePin(button.dataset.pin ?? ""));
+  });
+  document.querySelectorAll<HTMLSelectElement>("[data-status]").forEach((select) => {
+    select.addEventListener("change", handleStatusChange);
+  });
+  document.querySelectorAll<HTMLElement>("[data-record]").forEach((element) => {
+    element.addEventListener("click", (event) => {
+      const target = event.target as HTMLElement;
+      if (target.closest("button, select, input, textarea")) return;
+      handleSelect(element.dataset.record ?? "");
+    });
+  });
+}
+
+function render(): void {
+  const app = document.getElementById("app") as HTMLDivElement | null;
+  if (!app) return;
+
+  const records = store.all();
+  const today = localDay();
+  const active = records.filter((record) => record.status !== "done");
+  const plan = buildPlan(records, today);
+  const summary = summarize(records, today);
+  const bottleneck = findBottleneck(records, today);
+  const load = suggestDailyLoad(active, 480, today);
+  const editingRecord = editingId ? records.find((record) => record.id === editingId) : undefined;
+
+  const visiblePlan = plan.filter((entry) => {
+    if (filter === "blocked" && !entry.isBlocked) return false;
+    if (filter === "active" && entry.item.status === "done") return false;
+    if (!query) return true;
+    const haystack = `${entry.item.title} ${entry.item.category} ${entry.item.notes}`.toLowerCase();
+    return haystack.includes(query);
+  });
+
+  const categoryEntries = Object.entries(summary.byCategory).sort((a, b) => b[1] - a[1]);
+  const categoryMax = Math.max(1, ...categoryEntries.map(([, effort]) => effort));
+
+  app.innerHTML = `
+    <section class="hero">
+      <div>
+        <p class="eyebrow">Local-first trip planning</p>
+        <h1>${escapeHtml(theme.product)}</h1>
+        <p>${escapeHtml(theme.tagline)}</p>
+      </div>
+      <div class="revision">
+        <span>Revision</span>
+        <strong>${revisionLedger.ordinal}</strong>
+        <small>${escapeHtml(revisionLedger.revision.slice(0, 8))}</small>
+      </div>
+    </section>
+
+    <section class="summary">
+      <article><span>Total</span><strong>${summary.total}</strong></article>
+      <article><span>Completed</span><strong>${summary.completed}</strong></article>
+      <article><span>Overdue</span><strong>${summary.overdue}</strong></article>
+      <article><span>Due soon</span><strong>${summary.dueSoon}</strong></article>
+    </section>
+
+    <section class="layout">
+      <div class="panel">
+        <div class="panel-title">
+          <h2>${editingRecord ? "Edit" : "New"} ${escapeHtml(theme.itemLabel)}</h2>
+          ${editingRecord ? `<button type="button" class="ghost" id="cancel-edit">Cancel</button>` : ""}
+        </div>
+        <form id="task-form">
+          <div class="form-grid">
+            <label>Title<input name="title" required maxlength="100" value="${escapeHtml(editingRecord?.title ?? "")}"></label>
+            <label>${escapeHtml(theme.dateLabel)}<input name="dueDate" type="date" required value="${escapeHtml(editingRecord?.dueDate ?? localDay())}"></label>
+            <label>Category<select name="category">${theme.categories
+              .map(
+                (category) =>
+                  `<option value="${escapeHtml(category)}" ${editingRecord?.category === category ? "selected" : ""}>${escapeHtml(category)}</option>`,
+              )
+              .join("")}</select></label>
+            <label>Status<select name="status">${["planned", "active", "done"]
+              .map(
+                (status) =>
+                  `<option value="${status}" ${editingRecord?.status === status ? "selected" : ""}>${status}</option>`,
+              )
+              .join("")}</select></label>
+            <label>${escapeHtml(theme.effortLabel)}<input name="effort" type="number" min="1" max="480" required value="${editingRecord?.effort ?? 30}"></label>
+            <label>${escapeHtml(theme.impactLabel)}<input name="impact" type="number" min="1" max="5" required value="${editingRecord?.impact ?? 3}"></label>
+          </div>
+          <label>Notes<textarea name="notes" maxlength="600">${escapeHtml(editingRecord?.notes ?? "")}</textarea></label>
+          <label>Dependencies (comma separated)<input name="dependsOn" value="${escapeHtml(editingRecord?.dependsOn?.join(", ") ?? "")}"></label>
+          <label><input name="pinned" type="checkbox" ${editingRecord?.pinned ? "checked" : ""}> Pinned</label>
+          <div class="form-actions">
+            <button type="submit">${editingRecord ? "Update" : "Add"} task</button>
+          </div>
+        </form>
+        <p class="errors">${escapeHtml(message)}</p>
+        <div class="exchange">
+          <label class="file">Import<input id="import-file" type="file" accept=".json,.csv"></label>
+          <button type="button" id="export-json" class="ghost">Export JSON</button>
+          <button type="button" id="export-csv" class="ghost">Export CSV</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <h2>Dependency-aware plan</h2>
+          <div class="filter-group">
+            <input id="search" placeholder="Search tasks" value="${escapeHtml(query)}" style="margin-right:.5rem">
+            <select id="filter">
+              <option value="all" ${filter === "all" ? "selected" : ""}>All active</option>
+              <option value="active" ${filter === "active" ? "selected" : ""}>Active only</option>
+              <option value="blocked" ${filter === "blocked" ? "selected" : ""}>Blocked only</option>
+            </select>
+          </div>
+        </div>
+        ${
+          visiblePlan.length === 0
+            ? `<p class="empty">No matching tasks.</p>`
+            : visiblePlan
+                .map(
+                  (entry) => `
+                    <article class="record ${entry.item.pinned ? "pinned" : ""} ${entry.isCritical ? "critical" : ""} ${entry.isBlocked ? "blocked" : ""} ${entry.daysUntilDue < 0 ? "overdue" : ""} ${selectedId === entry.item.id ? "selected" : ""}" data-record="${escapeHtml(entry.item.id)}" tabindex="0">
+                      <div>
+                        <span class="badge">${escapeHtml(entry.item.category)}</span>
+                        <h3>${escapeHtml(entry.item.title)}</h3>
+                        <p>${entry.reasons.map(escapeHtml).join(" · ")}</p>
+                        <p>Due ${escapeHtml(entry.item.dueDate)} · ${entry.item.effort} min · impact ${entry.item.impact}${entry.estimatedCompletionDate ? ` · completes ${escapeHtml(entry.estimatedCompletionDate)}` : ""}</p>
+                      </div>
+                      <div class="record-actions">
+                        <select data-status="${escapeHtml(entry.item.id)}">
+                          ${["planned", "active", "done"]
+                            .map(
+                              (status) =>
+                                `<option value="${status}" ${entry.item.status === status ? "selected" : ""}>${status}</option>`,
+                            )
+                            .join("")}
+                        </select>
+                        <strong>${Math.round(entry.score)}</strong>
+                        <div>
+                          <button type="button" data-edit="${escapeHtml(entry.item.id)}" class="ghost">Edit</button>
+                          <button type="button" data-delete="${escapeHtml(entry.item.id)}" class="danger ghost">Delete</button>
+                          <button type="button" data-pin="${escapeHtml(entry.item.id)}" class="ghost">${entry.item.pinned ? "Unpin" : "Pin"}</button>
+                        </div>
+                      </div>
+                    </article>
+                  `,
+                )
+                .join("")
+        }
+        <p class="empty">Bottleneck: ${bottleneck ? escapeHtml(bottleneck.title) : "none"}</p>
+      </div>
+    </section>
+
+    <section class="panel week-panel">
+      <div class="panel-title"><h2>Seven-day workload</h2></div>
+      <div class="week">
+        ${load
+          .map(
+            (day) => `
+              <div class="day ${day.overloaded ? "over" : ""}">
+                <span>${escapeHtml(day.date)}</span>
+                <strong>${day.used}/${day.capacity} min</strong>
+                <small>${day.entries.map((entry) => `${escapeHtml(entry.item.title)} (${entry.minutes})`).join(", ")}</small>
+              </div>
+            `,
+          )
+          .join("")}
+      </div>
+    </section>
+
+    <section class="panel category-panel">
+      <div class="panel-title"><h2>Category workload</h2></div>
+      ${
+        categoryEntries.length === 0
+          ? `<p class="empty">No active workload.</p>`
+          : categoryEntries
+              .map(
+                ([category, effort]) => `
+                  <div class="category-row">
+                    <span>${escapeHtml(category)}</span>
+                    <div class="category-bar"><span style="width:${Math.round((effort / categoryMax) * 100)}%"></span></div>
+                    <strong>${effort} min</strong>
+                  </div>
+                `,
+              )
+              .join("")
+      }
+    </section>
+  `;
+
+  bind();
+}
+
+render();
