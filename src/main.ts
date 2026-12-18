@@ -210,6 +210,17 @@ function render(): void {
   const app = document.getElementById("app") as HTMLDivElement | null;
   if (!app) return;
 
+  const previousActiveElement = document.activeElement;
+  const previousFocusId = previousActiveElement instanceof HTMLElement ? previousActiveElement.id : "";
+  const previousSelectionStart =
+    previousActiveElement instanceof HTMLInputElement || previousActiveElement instanceof HTMLTextAreaElement
+      ? previousActiveElement.selectionStart
+      : null;
+  const previousSelectionEnd =
+    previousActiveElement instanceof HTMLInputElement || previousActiveElement instanceof HTMLTextAreaElement
+      ? previousActiveElement.selectionEnd
+      : null;
+
   const records = store.all();
   const today = localDay();
   const active = records.filter((record) => record.status !== "done");
@@ -379,6 +390,25 @@ function render(): void {
   `;
 
   bind();
+
+  if (previousFocusId) {
+    const nextActiveElement = document.getElementById(previousFocusId);
+    if (nextActiveElement instanceof HTMLElement) {
+      nextActiveElement.focus();
+      if (
+        (nextActiveElement instanceof HTMLInputElement ||
+          nextActiveElement instanceof HTMLTextAreaElement) &&
+        previousSelectionStart !== null &&
+        previousSelectionEnd !== null
+      ) {
+        try {
+          nextActiveElement.setSelectionRange(previousSelectionStart, previousSelectionEnd);
+        } catch {
+          // Some input types do not support text selection ranges.
+        }
+      }
+    }
+  }
 }
 
 render();
