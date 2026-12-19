@@ -23,6 +23,7 @@ label { display: grid; gap: .35rem; color: #526b64; font-size: .82rem; font-weig
 .record.selected { background: #f0f7f4; border-left: 4px solid #176b55; padding-left: 0.75rem; }
 .record.blocked { opacity: 0.8; }
 .record:focus { background: #f8faf9; box-shadow: inset 0 0 0 2px #cbdad3; }
+.blocked-by { color: #863f19; font-weight: 600; margin: .3rem 0 0; }
 .badge { display: inline-flex; padding: .22rem .5rem; border-radius: 99px; background: #e4f0eb; color: #176b55; font-size: .7rem; font-weight: 800; } .record-actions { display: grid; grid-template-columns: auto 180px; gap: .5rem; align-items: center; text-align: right; }
 .record-actions strong { font-size: 1.4rem; }
 .week-panel { margin-top: 1.2rem; } .week { display: grid; grid-template-columns: repeat(7,1fr); gap: .65rem; } .day { padding: .8rem; border-radius: .7rem; background: #edf6f2; } .day span,.day small { display: block; } .day strong { display: block; margin: .35rem 0; } .day.over { background: #fff0e3; color: #863f19; } .empty { color: #70877f; padding: 2rem; text-align: center; }

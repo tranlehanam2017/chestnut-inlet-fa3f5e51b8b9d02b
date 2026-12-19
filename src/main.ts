@@ -5,6 +5,7 @@ import type { LifeRecord } from "./types";
 import { RecordStore } from "./core/store";
 import {
   buildPlan,
+  findBlockingRoot,
   findBottleneck,
   localDay,
   suggestDailyLoad,
@@ -103,6 +104,9 @@ async function handleImport(event: Event): Promise<void> {
       ? importCsv(text, theme)
       : importJson(text, theme);
     store.replace(imported);
+    const importedIds = new Set(imported.map((record) => record.id));
+    if (selectedId !== null && !importedIds.has(selectedId)) selectedId = null;
+    if (editingId !== null && !importedIds.has(editingId)) editingId = null;
     message = `Imported ${imported.length} task(s).`;
   } catch (error) {
     message = error instanceof Error ? error.message : "Import failed.";
@@ -224,6 +228,7 @@ function render(): void {
   const records = store.all();
   const today = localDay();
   const active = records.filter((record) => record.status !== "done");
+  const activeItemMap = new Map(active.map((record) => [record.id, record]));
   const plan = buildPlan(records, today);
   const summary = summarize(records, today);
   const bottleneck = findBottleneck(records, today);
@@ -270,26 +275,26 @@ function render(): void {
         </div>
         <form id="task-form">
           <div class="form-grid">
-            <label>Title<input name="title" required maxlength="100" value="${escapeHtml(editingRecord?.title ?? "")}"></label>
-            <label>${escapeHtml(theme.dateLabel)}<input name="dueDate" type="date" required value="${escapeHtml(editingRecord?.dueDate ?? localDay())}"></label>
-            <label>Category<select name="category">${theme.categories
+            <label>Title<input id="title" name="title" required maxlength="100" value="${escapeHtml(editingRecord?.title ?? "")}"></label>
+            <label>${escapeHtml(theme.dateLabel)}<input id="dueDate" name="dueDate" type="date" required value="${escapeHtml(editingRecord?.dueDate ?? localDay())}"></label>
+            <label>Category<select id="category" name="category">${theme.categories
               .map(
                 (category) =>
                   `<option value="${escapeHtml(category)}" ${editingRecord?.category === category ? "selected" : ""}>${escapeHtml(category)}</option>`,
               )
               .join("")}</select></label>
-            <label>Status<select name="status">${["planned", "active", "done"]
+            <label>Status<select id="status" name="status">${["planned", "active", "done"]
               .map(
                 (status) =>
                   `<option value="${status}" ${editingRecord?.status === status ? "selected" : ""}>${status}</option>`,
               )
               .join("")}</select></label>
-            <label>${escapeHtml(theme.effortLabel)}<input name="effort" type="number" min="1" max="480" required value="${editingRecord?.effort ?? 30}"></label>
-            <label>${escapeHtml(theme.impactLabel)}<input name="impact" type="number" min="1" max="5" required value="${editingRecord?.impact ?? 3}"></label>
+            <label>${escapeHtml(theme.effortLabel)}<input id="effort" name="effort" type="number" min="1" max="480" required value="${editingRecord?.effort ?? 30}"></label>
+            <label>${escapeHtml(theme.impactLabel)}<input id="impact" name="impact" type="number" min="1" max="5" required value="${editingRecord?.impact ?? 3}"></label>
           </div>
-          <label>Notes<textarea name="notes" maxlength="600">${escapeHtml(editingRecord?.notes ?? "")}</textarea></label>
-          <label>Dependencies (comma separated)<input name="dependsOn" value="${escapeHtml(editingRecord?.dependsOn?.join(", ") ?? "")}"></label>
-          <label><input name="pinned" type="checkbox" ${editingRecord?.pinned ? "checked" : ""}> Pinned</label>
+          <label>Notes<textarea id="notes" name="notes" maxlength="600">${escapeHtml(editingRecord?.notes ?? "")}</textarea></label>
+          <label>Dependencies (comma separated)<input id="dependsOn" name="dependsOn" value="${escapeHtml(editingRecord?.dependsOn?.join(", ") ?? "")}"></label>
+          <label><input id="pinned" name="pinned" type="checkbox" ${editingRecord?.pinned ? "checked" : ""}> Pinned</label>
           <div class="form-actions">
             <button type="submit">${editingRecord ? "Update" : "Add"} task</button>
           </div>
@@ -325,10 +330,11 @@ function render(): void {
                         <span class="badge">${escapeHtml(entry.item.category)}</span>
                         <h3>${escapeHtml(entry.item.title)}</h3>
                         <p>${entry.reasons.map(escapeHtml).join(" · ")}</p>
+                        ${entry.isBlocked ? `<p class="blocked-by">Blocked by ${escapeHtml(findBlockingRoot(entry.item, activeItemMap)?.title ?? "a dependency cycle")}</p>` : ""}
                         <p>Due ${escapeHtml(entry.item.dueDate)} · ${entry.item.effort} min · impact ${entry.item.impact}${entry.estimatedCompletionDate ? ` · completes ${escapeHtml(entry.estimatedCompletionDate)}` : ""}</p>
                       </div>
                       <div class="record-actions">
-                        <select data-status="${escapeHtml(entry.item.id)}">
+                        <select id="status-${escapeHtml(entry.item.id)}" data-status="${escapeHtml(entry.item.id)}">
                           ${["planned", "active", "done"]
                             .map(
                               (status) =>
