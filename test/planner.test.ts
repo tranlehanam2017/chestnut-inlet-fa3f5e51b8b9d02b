@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { importJson } from "../src/core/exchange";
-import { buildPlan, daysBetween, findBlockingRoot, findBottleneck, priorityFor, suggestDailyLoad, summarize } from "../src/core/planner";
+import { buildPlan, daysBetween, findBlockingRoot, findBlockingRoots, findBottleneck, priorityFor, suggestDailyLoad, summarize } from "../src/core/planner";
 import { theme } from "../src/theme";
 import type { LifeRecord } from "../types";
 
@@ -56,6 +56,7 @@ describe("planning engine", () => {
     const b = item({ id: "b", dependsOn: ["a"] });
     const itemMap = new Map([a, b].map((record) => [record.id, record]));
     expect(findBlockingRoot(a, itemMap)).toBeNull();
+    expect(findBlockingRoots(a, itemMap)).toHaveLength(0);
   });
   it("searches every dependency path for a blocking root", () => {
     const root = item({ id: "root" });
@@ -64,6 +65,13 @@ describe("planning engine", () => {
     const blocked = item({ id: "blocked", dependsOn: ["cyclicA", "root"] });
     const itemMap = new Map([root, cyclicA, cyclicB, blocked].map((record) => [record.id, record]));
     expect(findBlockingRoot(blocked, itemMap)?.id).toBe("root");
+  });
+  it("lists every ready blocking root", () => {
+    const root1 = item({ id: "root1" });
+    const root2 = item({ id: "root2" });
+    const blocked = item({ id: "blocked", dependsOn: ["root1", "root2"] });
+    const itemMap = new Map([root1, root2, blocked].map((record) => [record.id, record]));
+    expect(findBlockingRoots(blocked, itemMap).map((root) => root.id)).toEqual(["root1", "root2"]);
   });
   it("boosts priority of tasks with high blocking power", () => {
     const root = item({ id: "root", impact: 1 });

@@ -6,6 +6,7 @@ import { RecordStore } from "./core/store";
 import {
   buildPlan,
   findBlockingRoot,
+  findBlockingRoots,
   findBottleneck,
   localDay,
   suggestDailyLoad,
@@ -348,7 +349,7 @@ function render(): void {
                         <span class="badge">${escapeHtml(entry.item.category)}</span>
                         <h3>${escapeHtml(entry.item.title)}</h3>
                         <p>${entry.reasons.map(escapeHtml).join(" · ")}</p>
-                        ${entry.isBlocked ? `<p class="blocked-by">Blocked by ${escapeHtml(findBlockingRoot(entry.item, activeItemMap)?.title ?? "a dependency cycle")}</p>` : ""}
+                        ${entry.isBlocked ? `<p class="blocked-by">Blocked by ${escapeHtml(findBlockingRoots(entry.item, activeItemMap).map((root) => root.title).join(", ") || "a dependency cycle")}</p>` : ""}
                         <p>Due ${escapeHtml(entry.item.dueDate)} · ${entry.item.effort} min · impact ${entry.item.impact}${entry.estimatedCompletionDate ? ` · completes ${escapeHtml(entry.estimatedCompletionDate)}` : ""}</p>
                       </div>
                       <div class="record-actions">
