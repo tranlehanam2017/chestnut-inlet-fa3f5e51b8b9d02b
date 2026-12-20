@@ -166,6 +166,22 @@ function handleDelete(id: string): void {
   render();
 }
 
+function handleClearCompleted(): void {
+  const completedCount = store.all().filter((record) => record.status === "done").length;
+  if (completedCount === 0) {
+    message = "No completed tasks to clear.";
+    render();
+    return;
+  }
+
+  store.clearCompleted();
+  const remainingIds = new Set(store.all().map((record) => record.id));
+  if (selectedId !== null && !remainingIds.has(selectedId)) selectedId = null;
+  if (editingId !== null && !remainingIds.has(editingId)) editingId = null;
+  message = `Cleared ${completedCount} completed task(s).`;
+  render();
+}
+
 function handleSelect(id: string): void {
   selectedId = selectedId === id ? null : id;
   render();
@@ -188,6 +204,7 @@ function bind(): void {
   document.querySelector<HTMLButtonElement>("#export-csv")?.addEventListener("click", () => {
     download("departure-canvas.csv", exportCsv(store.all()), "text/csv");
   });
+  document.querySelector<HTMLButtonElement>("#clear-completed")?.addEventListener("click", handleClearCompleted);
 
   document.querySelectorAll<HTMLButtonElement>("[data-edit]").forEach((button) => {
     button.addEventListener("click", () => handleEdit(button.dataset.edit ?? ""));
@@ -304,6 +321,7 @@ function render(): void {
           <label class="file">Import<input id="import-file" type="file" accept=".json,.csv"></label>
           <button type="button" id="export-json" class="ghost">Export JSON</button>
           <button type="button" id="export-csv" class="ghost">Export CSV</button>
+          <button type="button" id="clear-completed" class="ghost">Clear completed</button>
         </div>
       </div>
 

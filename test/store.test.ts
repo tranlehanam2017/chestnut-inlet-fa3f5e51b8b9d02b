@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LifeRecord } from "../src/types";
-import { isPersistedRecord, normalizeDependencies } from "../src/core/store";
+import { isPersistedRecord, normalizeDependencies, RecordStore } from "../src/core/store";
 
 const record = (overrides: Partial<LifeRecord> = {}): LifeRecord => ({
   id: "one",
@@ -61,5 +61,29 @@ describe("persisted record validation", () => {
     expect(isPersistedRecord(record({ impact: 9 }))).toBe(false);
     expect(isPersistedRecord(record({ dueDate: "2026-02-30" }))).toBe(false);
     expect(isPersistedRecord(record({ dependsOn: ["missing", 42] as unknown as string[] }))).toBe(false);
+  });
+});
+
+describe("clearing completed tasks", () => {
+  it("removes completed records and their dependency references", () => {
+    const testStore = new RecordStore("clear-completed-test", [
+      record({ id: "done-task", status: "done" }),
+      record({ id: "active-task", dependsOn: ["done-task", "missing"] }),
+    ]);
+
+    testStore.clearCompleted();
+
+    expect(testStore.all()).toHaveLength(1);
+    expect(testStore.all()[0]?.id).toBe("active-task");
+    expect(testStore.all()[0]?.dependsOn).toEqual([]);
+  });
+
+  it("leaves active records unchanged when nothing is completed", () => {
+    const testStore = new RecordStore("clear-completed-test-2", [record()]);
+
+    testStore.clearCompleted();
+
+    expect(testStore.all()).toHaveLength(1);
+    expect(testStore.all()[0]?.id).toBe("one");
   });
 });
