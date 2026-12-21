@@ -53,6 +53,16 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
+function focusSelector(element: HTMLElement): string | null {
+  for (const attribute of ["data-edit", "data-delete", "data-pin", "data-record", "data-status"]) {
+    const value = element.getAttribute(attribute);
+    if (value !== null) {
+      return `[${attribute}="${CSS.escape(value)}"]`;
+    }
+  }
+  return null;
+}
+
 function onSubmit(event: Event): void {
   event.preventDefault();
   const form = event.target as HTMLFormElement;
@@ -232,8 +242,10 @@ function render(): void {
   const app = document.getElementById("app") as HTMLDivElement | null;
   if (!app) return;
 
-  const previousActiveElement = document.activeElement;
-  const previousFocusId = previousActiveElement instanceof HTMLElement ? previousActiveElement.id : "";
+  const previousActiveElement = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const previousFocusId = previousActiveElement?.id ?? "";
+  const previousFocusSelector =
+    previousActiveElement && !previousActiveElement.id ? focusSelector(previousActiveElement) : null;
   const previousSelectionStart =
     previousActiveElement instanceof HTMLInputElement || previousActiveElement instanceof HTMLTextAreaElement
       ? previousActiveElement.selectionStart
@@ -242,6 +254,8 @@ function render(): void {
     previousActiveElement instanceof HTMLInputElement || previousActiveElement instanceof HTMLTextAreaElement
       ? previousActiveElement.selectionEnd
       : null;
+  const previousScrollX = window.scrollX;
+  const previousScrollY = window.scrollY;
 
   const records = store.all();
   const today = localDay();
@@ -416,24 +430,30 @@ function render(): void {
 
   bind();
 
+  let nextActiveElement: HTMLElement | null = null;
   if (previousFocusId) {
-    const nextActiveElement = document.getElementById(previousFocusId);
-    if (nextActiveElement instanceof HTMLElement) {
-      nextActiveElement.focus();
-      if (
-        (nextActiveElement instanceof HTMLInputElement ||
-          nextActiveElement instanceof HTMLTextAreaElement) &&
-        previousSelectionStart !== null &&
-        previousSelectionEnd !== null
-      ) {
-        try {
-          nextActiveElement.setSelectionRange(previousSelectionStart, previousSelectionEnd);
-        } catch {
-          // Some input types do not support text selection ranges.
-        }
+    nextActiveElement = document.getElementById(previousFocusId);
+  } else if (previousFocusSelector) {
+    nextActiveElement = document.querySelector<HTMLElement>(previousFocusSelector);
+  }
+
+  if (nextActiveElement) {
+    nextActiveElement.focus();
+    if (
+      (nextActiveElement instanceof HTMLInputElement ||
+        nextActiveElement instanceof HTMLTextAreaElement) &&
+      previousSelectionStart !== null &&
+      previousSelectionEnd !== null
+    ) {
+      try {
+        nextActiveElement.setSelectionRange(previousSelectionStart, previousSelectionEnd);
+      } catch {
+        // Some input types do not support text selection ranges.
       }
     }
   }
+
+  window.scrollTo(previousScrollX, previousScrollY);
 }
 
 render();
