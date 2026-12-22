@@ -395,6 +395,9 @@ export function priorityFor(
 
 export function summarize(records: readonly LifeRecord[], today: string): PlanSummary {
   const active = records.filter((record) => record.status !== "done");
+  const itemMap = new Map(active.map((record) => [record.id, record]));
+  const cycleNodes = findCycleNodes(active, itemMap);
+  const ready = active.filter((record) => !isBlocked(record, itemMap, cycleNodes)).length;
   const byCategory: Record<string, number> = {};
   for (const record of active) {
     byCategory[record.category] = (byCategory[record.category] ?? 0) + record.effort;
@@ -408,6 +411,7 @@ export function summarize(records: readonly LifeRecord[], today: string): PlanSu
       const days = daysBetween(today, record.dueDate);
       return days >= 0 && days <= 7;
     }).length,
+    ready,
     effort: active.reduce((sum, record) => sum + record.effort, 0),
     byCategory,
   };
