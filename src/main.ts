@@ -18,7 +18,7 @@ import { revisionLedger } from "./generated/revision-ledger";
 
 let selectedId: string | null = null;
 let editingId: string | null = null;
-let filter: "all" | "active" | "blocked" = "all";
+let filter: "all" | "active" | "blocked" | "ready" = "all";
 let query = "";
 let message = "";
 
@@ -128,7 +128,7 @@ async function handleImport(event: Event): Promise<void> {
 }
 
 function handleFilter(event: Event): void {
-  filter = (event.target as HTMLSelectElement).value as "all" | "active" | "blocked";
+  filter = (event.target as HTMLSelectElement).value as "all" | "active" | "blocked" | "ready";
   render();
 }
 
@@ -269,6 +269,7 @@ function render(): void {
 
   const visiblePlan = plan.filter((entry) => {
     if (filter === "blocked" && !entry.isBlocked) return false;
+    if (filter === "ready" && entry.isBlocked) return false;
     if (filter === "active" && entry.item.status === "done") return false;
     if (!query) return true;
     const haystack = `${entry.item.title} ${entry.item.category} ${entry.item.notes}`.toLowerCase();
@@ -348,6 +349,7 @@ function render(): void {
             <select id="filter">
               <option value="all" ${filter === "all" ? "selected" : ""}>All active</option>
               <option value="active" ${filter === "active" ? "selected" : ""}>Active only</option>
+              <option value="ready" ${filter === "ready" ? "selected" : ""}>Ready to start</option>
               <option value="blocked" ${filter === "blocked" ? "selected" : ""}>Blocked only</option>
             </select>
           </div>
