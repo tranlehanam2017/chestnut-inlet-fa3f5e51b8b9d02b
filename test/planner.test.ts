@@ -32,6 +32,12 @@ describe("planning engine", () => {
     const result = summarize([parent, child], "2026-08-19");
     expect(result.ready).toBe(1);
   });
+  it("counts blocked tasks in a summary", () => {
+    const parent = item({ id: "parent", status: "planned" });
+    const child = item({ id: "child", dependsOn: ["parent"] });
+    const result = summarize([parent, child], "2026-08-19");
+    expect(result.blocked).toBe(1);
+  });
   it("flags a day whose assigned effort exceeds capacity", () => {
     const week = suggestDailyLoad([item({ effort: 120, dueDate: "2026-08-19" })], 60, "2026-08-19");
     expect(week.some((day) => day.overloaded)).toBe(true);

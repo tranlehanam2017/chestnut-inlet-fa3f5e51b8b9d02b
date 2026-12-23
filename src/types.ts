@@ -45,6 +45,7 @@ export interface PlanSummary {
   overdue: number;
   dueSoon: number;
   ready: number;
+  blocked: number;
   effort: number;
   byCategory: Record<string, number>;
 }

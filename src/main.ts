@@ -299,6 +299,7 @@ function render(): void {
       <article><span>Overdue</span><strong>${summary.overdue}</strong></article>
       <article><span>Due soon</span><strong>${summary.dueSoon}</strong></article>
       <article><span>Ready</span><strong>${summary.ready}</strong></article>
+      <article><span>Blocked</span><strong>${summary.blocked}</strong></article>
     </section>
 
     <section class="layout">
