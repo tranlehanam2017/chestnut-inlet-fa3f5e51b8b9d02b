@@ -202,7 +202,7 @@ export function suggestDailyLoad(
   records: readonly LifeRecord[],
   capacity: number,
   today: string,
-  _plan?: readonly PlanEntry[],
+  plan?: readonly PlanEntry[],
 ): DayLoad[] {
   const active = records.filter((record) => record.status !== "done");
   const days: DayLoad[] = [];
@@ -217,27 +217,80 @@ export function suggestDailyLoad(
     });
   }
   const completionDates = new Map<string, string>();
+  const activeMap = new Map(active.map((record) => [record.id, record]));
+  const planOrder = new Map(plan?.map((entry, index) => [entry.item.id, index]) ?? []);
 
-  const sorted = [...active].sort((a, b) =>
-    daysBetween(today, a.dueDate) - daysBetween(today, b.dueDate) || a.id.localeCompare(b.id),
-  );
+  const inDegree = new Map(active.map((record) => [record.id, 0]));
+  const dependents = new Map(active.map((record) => [record.id, [] as string[]]));
+  for (const record of active) {
+    for (const dependency of uniqueDependencies(record)) {
+      if (dependency === record.id || !activeMap.has(dependency)) continue;
+      inDegree.set(record.id, (inDegree.get(record.id) ?? 0) + 1);
+      dependents.get(dependency)!.push(record.id);
+    }
+  }
+
+  const compareRecords = (a: LifeRecord, b: LifeRecord): number => {
+    const rankA = planOrder.get(a.id) ?? Number.POSITIVE_INFINITY;
+    const rankB = planOrder.get(b.id) ?? Number.POSITIVE_INFINITY;
+    if (rankA !== rankB) return rankA - rankB;
+    return daysBetween(today, a.dueDate) - daysBetween(today, b.dueDate) || a.id.localeCompare(b.id);
+  };
+
+  const queue = active
+    .filter((record) => (inDegree.get(record.id) ?? 0) === 0)
+    .sort(compareRecords);
+  const ordered: LifeRecord[] = [];
+  const remainingDegree = new Map(inDegree);
+  const queued = new Set(queue.map((record) => record.id));
+
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    ordered.push(current);
+
+    for (const dependentId of dependents.get(current.id) ?? []) {
+      const nextDegree = (remainingDegree.get(dependentId) ?? 0) - 1;
+      remainingDegree.set(dependentId, nextDegree);
+      if (nextDegree === 0 && !queued.has(dependentId)) {
+        const dependent = activeMap.get(dependentId);
+        if (dependent) {
+          queue.push(dependent);
+          queued.add(dependentId);
+          queue.sort(compareRecords);
+        }
+      }
+    }
+  }
+
+  const orderedIds = new Set(ordered.map((record) => record.id));
+  const sorted = [...ordered, ...active.filter((record) => !orderedIds.has(record.id)).sort(compareRecords)];
+  const completionDayIndex = new Map<string, number>();
 
   for (const item of sorted) {
     const dueOffset = daysBetween(today, item.dueDate);
     const lastDayIndex = Math.min(6, Math.max(0, dueOffset));
 
+    let earliestDay = 0;
+    for (const dependency of uniqueDependencies(item)) {
+      const dependencyDay = completionDayIndex.get(dependency);
+      if (dependencyDay !== undefined) {
+        earliestDay = Math.max(earliestDay, dependencyDay + 1);
+      }
+    }
+    if (earliestDay > lastDayIndex) earliestDay = lastDayIndex;
+
     if (item.effort <= capacity) {
       let chosen = -1;
-      for (let index = lastDayIndex; index >= 0; index--) {
+      for (let index = lastDayIndex; index >= earliestDay; index--) {
         if (days[index]!.used + item.effort <= capacity) {
           chosen = index;
           break;
         }
       }
       if (chosen === -1) {
-        let bestIndex = 0;
+        let bestIndex = earliestDay;
         let bestUsed = Number.POSITIVE_INFINITY;
-        for (let index = 0; index <= lastDayIndex; index++) {
+        for (let index = earliestDay; index <= lastDayIndex; index++) {
           if (days[index]!.used < bestUsed) {
             bestUsed = days[index]!.used;
             bestIndex = index;
@@ -248,26 +301,31 @@ export function suggestDailyLoad(
       days[chosen]!.entries.push({ item, minutes: item.effort });
       days[chosen]!.used += item.effort;
       completionDates.set(item.id, days[chosen]!.date);
+      completionDayIndex.set(item.id, chosen);
     } else {
-      let remaining = item.effort;
-      let index = 0;
-      while (remaining > 0 && index <= lastDayIndex) {
+      let remainingEffort = item.effort;
+      let index = earliestDay;
+      while (remainingEffort > 0 && index <= lastDayIndex) {
         const day = days[index]!;
         const available = capacity - day.used;
         if (available > 0) {
-          const allocation = Math.min(remaining, available);
+          const allocation = Math.min(remainingEffort, available);
           day.entries.push({ item, minutes: allocation });
           day.used += allocation;
-          remaining -= allocation;
-          if (remaining <= 0) completionDates.set(item.id, day.date);
+          remainingEffort -= allocation;
+          if (remainingEffort <= 0) {
+            completionDates.set(item.id, day.date);
+            completionDayIndex.set(item.id, index);
+          }
         }
         index++;
       }
-      if (remaining > 0) {
+      if (remainingEffort > 0) {
         const day = days[lastDayIndex]!;
-        day.entries.push({ item, minutes: remaining });
-        day.used += remaining;
+        day.entries.push({ item, minutes: remainingEffort });
+        day.used += remainingEffort;
         completionDates.set(item.id, day.date);
+        completionDayIndex.set(item.id, lastDayIndex);
       }
     }
   }

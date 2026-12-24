@@ -150,6 +150,24 @@ describe("planning engine", () => {
     expect(plan[0].reasons).toContain("pinned");
     expect(plan[0].isCritical).toBe(true);
   });
+  it("schedules dependent tasks after their dependencies", () => {
+    const parent = item({ id: "parent", effort: 40, dueDate: "2026-08-21" });
+    const child = item({ id: "child", dependsOn: ["parent"], effort: 20, dueDate: "2026-08-22" });
+    const week = suggestDailyLoad([child, parent], 40, "2026-08-19");
+    const parentDay = week.findIndex((day) => day.entries.some((entry) => entry.item.id === "parent"));
+    const childDay = week.findIndex((day) => day.entries.some((entry) => entry.item.id === "child"));
+    expect(childDay).toBeGreaterThan(parentDay);
+  });
+  it("uses a supplied plan to order daily load scheduling", () => {
+    const a = item({ id: "a", effort: 30, dueDate: "2026-08-30" });
+    const b = item({ id: "b", effort: 30, dueDate: "2026-08-30" });
+    const aEntry = priorityFor(a, "2026-08-19", new Map());
+    const bEntry = priorityFor(b, "2026-08-19", new Map());
+    const week = suggestDailyLoad([a, b], 30, "2026-08-19", [bEntry, aEntry]);
+    const aDay = week.findIndex((day) => day.entries.some((entry) => entry.item.id === "a"));
+    const bDay = week.findIndex((day) => day.entries.some((entry) => entry.item.id === "b"));
+    expect(bDay).toBeGreaterThan(aDay);
+  });
 });
 
 describe("bottleneck cycle handling", () => {
