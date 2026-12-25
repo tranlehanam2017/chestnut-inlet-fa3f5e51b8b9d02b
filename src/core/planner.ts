@@ -277,11 +277,12 @@ export function suggestDailyLoad(
         earliestDay = Math.max(earliestDay, dependencyDay + 1);
       }
     }
-    if (earliestDay > lastDayIndex) earliestDay = lastDayIndex;
+    if (earliestDay > 6) earliestDay = 6;
+    const finalDayIndex = Math.max(lastDayIndex, earliestDay);
 
     if (item.effort <= capacity) {
       let chosen = -1;
-      for (let index = lastDayIndex; index >= earliestDay; index--) {
+      for (let index = finalDayIndex; index >= earliestDay; index--) {
         if (days[index]!.used + item.effort <= capacity) {
           chosen = index;
           break;
@@ -290,7 +291,7 @@ export function suggestDailyLoad(
       if (chosen === -1) {
         let bestIndex = earliestDay;
         let bestUsed = Number.POSITIVE_INFINITY;
-        for (let index = earliestDay; index <= lastDayIndex; index++) {
+        for (let index = earliestDay; index <= finalDayIndex; index++) {
           if (days[index]!.used < bestUsed) {
             bestUsed = days[index]!.used;
             bestIndex = index;
@@ -305,7 +306,7 @@ export function suggestDailyLoad(
     } else {
       let remainingEffort = item.effort;
       let index = earliestDay;
-      while (remainingEffort > 0 && index <= lastDayIndex) {
+      while (remainingEffort > 0 && index <= finalDayIndex) {
         const day = days[index]!;
         const available = capacity - day.used;
         if (available > 0) {
@@ -321,11 +322,11 @@ export function suggestDailyLoad(
         index++;
       }
       if (remainingEffort > 0) {
-        const day = days[lastDayIndex]!;
+        const day = days[finalDayIndex]!;
         day.entries.push({ item, minutes: remainingEffort });
         day.used += remainingEffort;
         completionDates.set(item.id, day.date);
-        completionDayIndex.set(item.id, lastDayIndex);
+        completionDayIndex.set(item.id, finalDayIndex);
       }
     }
   }
