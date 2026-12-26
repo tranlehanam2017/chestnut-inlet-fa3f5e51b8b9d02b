@@ -264,13 +264,13 @@ function render(): void {
   const plan = buildPlan(records, today);
   const summary = summarize(records, today);
   const bottleneck = findBottleneck(records, today);
-  const load = suggestDailyLoad(active, 480, today);
+  const load = suggestDailyLoad(active, 480, today, plan);
   const editingRecord = editingId ? records.find((record) => record.id === editingId) : undefined;
 
   const visiblePlan = plan.filter((entry) => {
     if (filter === "blocked" && !entry.isBlocked) return false;
     if (filter === "ready" && entry.isBlocked) return false;
-    if (filter === "active" && entry.item.status === "done") return false;
+    if (filter === "active" && entry.item.status !== "active") return false;
     if (!query) return true;
     const haystack = `${entry.item.title} ${entry.item.category} ${entry.item.notes}`.toLowerCase();
     return haystack.includes(query);
