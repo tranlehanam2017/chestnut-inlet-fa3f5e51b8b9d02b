@@ -424,16 +424,20 @@ export function buildPlan(records: readonly LifeRecord[], today: string): PlanEn
   const active = records.filter((record) => record.status !== "done");
   const itemMap = new Map(active.map((record) => [record.id, record]));
   const cycleNodes = findCycleNodes(active, itemMap);
-  const load = suggestDailyLoad(active, 480, today);
-  const completionDates = load[0]?.completionDates ?? new Map<string, string>();
 
-  const entries = active.map((item) => createEntry(item, today, itemMap, cycleNodes, completionDates));
+  const entries = active.map((item) => createEntry(item, today, itemMap, cycleNodes, new Map<string, string>()));
   entries.sort((a, b) =>
     (b.item.pinned ? 1 : 0) - (a.item.pinned ? 1 : 0) ||
     b.score - a.score ||
     a.daysUntilDue - b.daysUntilDue ||
     a.item.id.localeCompare(b.item.id),
   );
+
+  const load = suggestDailyLoad(active, 480, today, entries);
+  const completionDates = load[0]?.completionDates ?? new Map<string, string>();
+  for (const entry of entries) {
+    entry.estimatedCompletionDate = completionDates.get(entry.item.id);
+  }
   return entries;
 }
 
@@ -447,7 +451,8 @@ export function priorityFor(
   const active = records.filter((record) => record.status !== "done");
   const activeMap = new Map(active.map((record) => [record.id, record]));
   const cycleNodes = findCycleNodes(active, activeMap);
-  const load = suggestDailyLoad(active, 480, today);
+  const plan = buildPlan(active, today);
+  const load = suggestDailyLoad(active, 480, today, plan);
   const completionDates = load[0]?.completionDates ?? new Map<string, string>();
   return createEntry(item, today, activeMap, cycleNodes, completionDates);
 }
