@@ -124,6 +124,7 @@ export function findBlockingRoots(item: LifeRecord, itemMap: Map<string, LifeRec
   };
 
   search(item, new Set<string>([item.id]));
+  roots.sort((a, b) => a.id.localeCompare(b.id));
   return roots;
 }
 
@@ -140,7 +141,10 @@ function hasOtherActiveDependency(
 }
 
 export function findBottleneck(records: readonly LifeRecord[], _today: string): LifeRecord | null {
-  const active = records.filter((record) => record.status !== "done");
+  const active = records
+    .filter((record) => record.status !== "done")
+    .slice()
+    .sort((a, b) => a.id.localeCompare(b.id));
   if (active.length === 0) return null;
 
   const itemMap = new Map(active.map((record) => [record.id, record]));
