@@ -5,7 +5,6 @@ import type { LifeRecord } from "./types";
 import { RecordStore } from "./core/store";
 import {
   buildPlan,
-  findBlockingRoot,
   findBlockingRoots,
   findBottleneck,
   localDay,
