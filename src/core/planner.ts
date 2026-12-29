@@ -167,6 +167,7 @@ export function findBottleneck(records: readonly LifeRecord[], _today: string): 
   let bestCount = 0;
   for (const record of active) {
     if (cycleNodes.has(record.id)) continue;
+    if (isBlocked(record, itemMap, cycleNodes)) continue;
     const seen = new Set<string>();
     const stack = [...(dependents.get(record.id) ?? [])];
     while (stack.length > 0) {
