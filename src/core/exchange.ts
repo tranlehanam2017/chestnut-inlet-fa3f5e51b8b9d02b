@@ -219,7 +219,14 @@ export function exportCsv(records: readonly LifeRecord[]): string {
 
 export function download(name: string, contents: string, type: string): void {
   const url = URL.createObjectURL(new Blob([contents], { type }));
-  const anchor = Object.assign(document.createElement("a"), { href: url, download: name });
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = name;
+  anchor.style.display = "none";
+  document.body.appendChild(anchor);
   anchor.click();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => {
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  }, 0);
 }
