@@ -164,7 +164,7 @@ export function findBottleneck(records: readonly LifeRecord[], _today: string): 
         if (child !== record.id && !seen.has(child) && !cycleNodes.has(child)) stack.push(child);
       }
     }
-    if (seen.size > bestCount || (seen.size === bestCount && best !== null && record.id.localeCompare(best.id) < 0)) {
+    if (seen.size > bestCount) {
       bestCount = seen.size;
       best = record;
     }
